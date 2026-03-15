@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incredibox 動畫還原與匯出工具</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#3b82f6">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js');
+            });
+        }
+    </script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #111827; color: #f3f4f6; }
+        canvas { 
+            background-image: linear-gradient(45deg, #374151 25%, transparent 25%), linear-gradient(-45deg, #374151 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #374151 75%), linear-gradient(-45deg, transparent 75%, #374151 75%); 
+            background-size: 20px 20px; 
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px; 
+            background-color: #1f2937; 
+            border: 2px solid #4b5563; 
+            border-radius: 0.5rem; 
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+        canvas#spriteCanvas {
+            background-image: none;
+            background-color: transparent;
+            border: none;
+            box-shadow: none;
+        }
+        .panel {
+            background-color: #1f2937;
+            border: 1px solid #374151;
+        }
+        .input-dark {
+            background-color: #374151;
+            border: 1px solid #4b5563;
+            color: #f3f4f6;
+        }
+        .input-dark:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 1px #3b82f6;
+        }
+    </style>
+</head>
+<body class="p-6 min-h-screen">
+    <div class="max-w-7xl mx-auto panel rounded-xl shadow-2xl p-6 flex flex-col lg:flex-row gap-6">
+        
+        <!-- 左側控制面板 -->
+        <div class="w-full lg:w-5/12 flex flex-col gap-4">
+            <div class="border-b border-gray-700 pb-3">
+                <h1 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span class="text-blue-500">▶</span> Incredibox 動畫工具
+                </h1>
+                <p class="text-sm text-gray-400 mt-1">作者: 我只是個小天</p>
+            </div>
+            
+            <!-- 1. 素材匯入 -->
+            <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                <h2 class="font-semibold mb-3 text-blue-400">1. 素材匯入</h2>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1">精靈圖 (PNG)</label>
+                        <input type="file" id="imageInput" accept="image/png" class="block w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-900 file:text-blue-200 hover:file:bg-blue-800 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1">動畫資料 (JSON)</label>
+                        <input type="file" id="jsonInput" accept=".json" class="block w-full text-xs text-gray-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-900 file:text-blue-200 hover:file:bg-blue-800 transition">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1">音訊 A (WAV/MP3)</label>
+                            <input type="file" id="audioAInput" accept="audio/*" class="block w-full text-xs text-gray-400 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-purple-900 file:text-purple-200 hover:file:bg-purple-800 transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1">音訊 B (可選)</label>
+                            <input type="file" id="audioBInput" accept="audio/*" class="block w-full text-xs text-gray-400 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-purple-900 file:text-purple-200 hover:file:bg-purple-800 transition">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 音訊與循環設定 -->
+            <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                <h2 class="font-semibold mb-3 text-green-400">2. 音訊計時器設定</h2>
+                
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">計時器 A (毫秒)</label>
+                        <input type="number" id="timerA" value="4800" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">計時器 B (毫秒)</label>
+                        <input type="number" id="timerB" value="4800" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="block text-xs text-gray-400 mb-1">音訊循環順序</label>
+                    <select id="audioLoopMode" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                        <option value="ABAB">A → B → A → B (雙段循環)</option>
+                        <option value="AAAA">A → A → A → A (單段循環)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 3. 動畫同步設定 -->
+            <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                <h2 class="font-semibold mb-3 text-yellow-500">3. 動畫同步與座標</h2>
+                
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">BPM (每分鐘拍數)</label>
+                        <input type="number" id="bpmInput" value="120" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">單段 Loop 拍數</label>
+                        <input type="number" id="beatsInput" value="32" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="block text-xs text-gray-400 mb-1">動畫長度 (重置第一幀時機)</label>
+                    <select id="animResetMode" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                        <option value="1">1倍計時器結束後重置</option>
+                        <option value="2">2倍計時器結束後重置</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mb-3 border-t border-gray-700 pt-3">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">身體 X 座標</label>
+                        <input type="number" id="bodyX" value="164" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">身體 Y 座標</label>
+                        <input type="number" id="bodyY" value="0" class="w-full rounded px-2 py-1.5 text-sm input-dark">
+                    </div>
+                </div>
+                
+                <div class="flex items-center mt-2 bg-gray-700 p-2 rounded">
+                    <input type="checkbox" id="connectBody" checked class="mr-2 w-4 h-4 accent-blue-500 cursor-pointer">
+                    <label for="connectBody" class="text-sm font-medium text-gray-200 cursor-pointer select-none">接合身體與頭部 (開啟時渲染身體)</label>
+                </div>
+            </div>
+
+            <!-- 4. 資訊與動作匯出 -->
+            <div class="bg-indigo-900 border border-indigo-700 p-4 rounded-lg">
+                <h2 class="font-semibold mb-2 text-indigo-300">4. 預覽與匯出</h2>
+                <div class="text-sm text-indigo-200 mb-4 bg-indigo-950 p-2 rounded">
+                    <div class="flex justify-between mb-1">
+                        <span>動畫總幀數:</span>
+                        <span id="infoFrames" class="font-bold text-white">0</span>
+                    </div>
+                    <div class="flex justify-between mb-1">
+                        <span>建議 PR 幀率 (FPS):</span>
+                        <span id="infoFps" class="font-bold text-green-400">0.000</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>預估匯出總長 (秒):</span>
+                        <span id="infoDuration" class="font-bold text-yellow-400">0.000</span>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="playBtn" class="flex-1 bg-green-600 hover:bg-green-500 text-white font-bold py-2.5 rounded shadow-lg transition duration-200 border border-green-500">
+                        ▶ 播放 / 待機
+                    </button>
+                    <button id="exportBtn" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded shadow-lg transition duration-200 border border-blue-500">
+                        💾 匯出 WebM
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側預覽區 -->
+        <div class="w-full lg:w-7/12 flex flex-col items-center justify-center bg-gray-900 rounded-lg border border-gray-700 p-6 relative overflow-hidden">
+            <div class="absolute top-4 left-4 bg-gray-800 text-xs px-2 py-1 rounded text-gray-400 border border-gray-700 z-10 flex gap-2">
+                <span>狀態: <span id="statusText" class="text-blue-400 font-medium">請上傳素材...</span></span>
+            </div>
+            
+            <div class="absolute top-4 right-4 z-10 flex gap-2">
+                <div class="bg-gray-800 text-xs px-2 py-1 flex items-center rounded text-gray-400 border border-gray-700">
+                    目前順序: <span id="currentPhaseText" class="text-yellow-400 font-medium ml-1">-</span>
+                </div>
+                <div class="bg-gray-800 rounded flex overflow-hidden border border-gray-700">
+                    <button id="modeAnimBtn" class="px-3 py-1 text-xs font-bold bg-blue-600 text-white">動畫預覽</button>
+                    <button id="modeCropBtn" class="px-3 py-1 text-xs font-bold text-gray-400 hover:bg-gray-700 transition">裁切標示</button>
+                </div>
+            </div>
+
+            <!-- 動畫預覽 Canvas -->
+            <canvas id="previewCanvas" width="300" height="400" class="max-w-full h-auto mt-12 z-0 block"></canvas>
+            
+            <!-- 精靈圖裁切預覽 Canvas (預設隱藏) -->
+            <div id="cropContainer" class="w-full mt-12 z-0 hidden border border-dashed border-gray-600 rounded bg-gray-800 p-2">
+                <canvas id="spriteCanvas" class="w-full h-auto block mx-auto"></canvas>
+            </div>
+            
+            <!-- 進度條 -->
+            <div class="w-full max-w-sm mt-6">
+                <div class="flex justify-between text-xs text-gray-500 mb-1">
+                    <span>時間: <span id="timeText">0.00</span>s</span>
+                    <span>幀數: <span id="frameText">0</span></span>
+                </div>
+                <div class="w-full bg-gray-700 h-2 rounded-full overflow-hidden">
+                    <div id="progressBar" class="bg-blue-500 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 核心變數與狀態 ---
+        let spriteImage = null;
+        let animData = null;
+        let audioContext = null;
+        let audioBufferA = null;
+        let audioBufferB = null;
+        let currentSourceNode = null;
+        
+        let isPlaying = false;
+        let startTime = 0;
+        let animFrameId = null;
+        
+        let calculatedFps = 0;
+        let totalDurationSec = 0; // 一次完整循環的總秒數 (Timer A + B 等)
+        let isCropMode = false; // 是否在裁切標示模式
+
+        // --- DOM 元素獲取 ---
+        const ui = {
+            canvas: document.getElementById('previewCanvas'),
+            ctx: document.getElementById('previewCanvas').getContext('2d'),
+            
+            spriteCanvas: document.getElementById('spriteCanvas'),
+            spriteCtx: document.getElementById('spriteCanvas').getContext('2d'),
+            cropContainer: document.getElementById('cropContainer'),
+            
+            modeAnimBtn: document.getElementById('modeAnimBtn'),
+            modeCropBtn: document.getElementById('modeCropBtn'),
+            
+            inputs: {
+                image: document.getElementById('imageInput'),
+                json: document.getElementById('jsonInput'),
+                audioA: document.getElementById('audioAInput'),
+                audioB: document.getElementById('audioBInput'),
+                
+                timerA: document.getElementById('timerA'),
+                timerB: document.getElementById('timerB'),
+                audioLoopMode: document.getElementById('audioLoopMode'),
+                
+                bpm: document.getElementById('bpmInput'),
+                beats: document.getElementById('beatsInput'),
+                animResetMode: document.getElementById('animResetMode'),
+                
+                bodyX: document.getElementById('bodyX'),
+                bodyY: document.getElementById('bodyY'),
+                connectBody: document.getElementById('connectBody')
+            },
+            
+            info: {
+                frames: document.getElementById('infoFrames'),
+                fps: document.getElementById('infoFps'),
+                duration: document.getElementById('infoDuration')
+            },
+            
+            state: {
+                status: document.getElementById('statusText'),
+                phase: document.getElementById('currentPhaseText'),
+                time: document.getElementById('timeText'),
+                frame: document.getElementById('frameText'),
+                progress: document.getElementById('progressBar')
+            },
+            
+            btns: {
+                play: document.getElementById('playBtn'),
+                export: document.getElementById('exportBtn')
+            }
+        };
+
+        // --- 模式切換事件 ---
+        ui.modeAnimBtn.addEventListener('click', () => {
+            isCropMode = false;
+            ui.modeAnimBtn.className = "px-3 py-1 text-xs font-bold bg-blue-600 text-white";
+            ui.modeCropBtn.className = "px-3 py-1 text-xs font-bold text-gray-400 hover:bg-gray-700 transition";
+            
+            ui.canvas.classList.remove('hidden');
+            ui.cropContainer.classList.add('hidden');
+        });
+
+        ui.modeCropBtn.addEventListener('click', () => {
+            isCropMode = true;
+            ui.modeCropBtn.className = "px-3 py-1 text-xs font-bold bg-blue-600 text-white";
+            ui.modeAnimBtn.className = "px-3 py-1 text-xs font-bold text-gray-400 hover:bg-gray-700 transition";
+            
+            ui.canvas.classList.add('hidden');
+            ui.cropContainer.classList.remove('hidden');
+            
+            if (!isPlaying) drawIdleFrame(); // 強制刷新裁切預覽
+        });
+        function getAudioContext() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            return audioContext;
+        }
+
+        // --- 檔案讀取處理 ---
+        ui.inputs.image.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const img = new Image();
+            img.onload = () => {
+                spriteImage = img;
+                // 設定裁切預覽的布幕尺寸為原始圖片大小
+                ui.spriteCanvas.width = img.width;
+                ui.spriteCanvas.height = img.height;
+                
+                // 即使還沒有 JSON 也先顯示整個圖
+                ui.spriteCtx.clearRect(0, 0, img.width, img.height);
+                ui.spriteCtx.drawImage(img, 0, 0);
+                
+                checkReady();
+            };
+            img.src = URL.createObjectURL(file);
+        });
+
+        ui.inputs.json.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    animData = JSON.parse(e.target.result);
+                    // 設定 Canvas 尺寸
+                    ui.canvas.width = parseInt(animData.width) || 164;
+                    ui.canvas.height = parseInt(animData.height) || 380;
+                    checkReady();
+                } catch (err) {
+                    alert('JSON 解析失敗');
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        async function loadAudioFile(file) {
+            const ctx = getAudioContext();
+            const arrayBuffer = await file.arrayBuffer();
+            return await ctx.decodeAudioData(arrayBuffer);
+        }
+
+        ui.inputs.audioA.addEventListener('change', async (e) => {
+            if (!e.target.files[0]) return;
+            try {
+                audioBufferA = await loadAudioFile(e.target.files[0]);
+                checkReady();
+            } catch (err) {
+                alert('音訊 A 載入失敗');
+            }
+        });
+
+        ui.inputs.audioB.addEventListener('change', async (e) => {
+            if (!e.target.files[0]) return;
+            try {
+                audioBufferB = await loadAudioFile(e.target.files[0]);
+                checkReady();
+            } catch (err) {
+                alert('音訊 B 載入失敗');
+            }
+        });
+
+        // --- 監聽參數改變 ---
+        [ui.inputs.timerA, ui.inputs.timerB, ui.inputs.audioLoopMode, 
+         ui.inputs.bpm, ui.inputs.beats, ui.inputs.animResetMode,
+         ui.inputs.connectBody, ui.inputs.bodyX, ui.inputs.bodyY].forEach(el => {
+            el.addEventListener('input', () => {
+                updateCalculations();
+                if (!isPlaying) drawIdleFrame();
+            });
+        });
+
+        function checkReady() {
+            updateCalculations();
+            if (spriteImage && animData) {
+                drawIdleFrame();
+                ui.state.status.innerText = "就緒 (待機中)";
+                ui.state.status.className = "text-green-400 font-medium";
+            }
+        }
+
+        function updateCalculations() {
+            if (!animData) return;
+
+            const totalFrames = parseInt(animData.totalFrame) || animData.arrayFrame.length;
+            const bpm = parseFloat(ui.inputs.bpm.value) || 120;
+            const beats = parseFloat(ui.inputs.beats.value) || 32;
+            
+            // 計算動畫該跑多久 (秒) = (拍數 / (BPM / 60))
+            const animBaseDuration = beats / (bpm / 60);
+            
+            // 使用者選擇的動畫總長倍數 (1倍計時器 or 2倍計時器)
+            const animMult = parseInt(ui.inputs.animResetMode.value) || 1;
+            const animTotalDuration = animBaseDuration * animMult;
+
+            // 計算 FPS：總幀數 / 動畫應該跑的總秒數
+            calculatedFps = totalFrames / animTotalDuration;
+
+            // 總預估匯出時間 (依照計時器)
+            const tA = parseFloat(ui.inputs.timerA.value) || 0;
+            const tB = parseFloat(ui.inputs.timerB.value) || 0;
+            const loopMode = ui.inputs.audioLoopMode.value;
+            
+            if (loopMode === 'ABAB') {
+                totalDurationSec = (tA + tB) / 1000;
+            } else {
+                totalDurationSec = (tA + tA) / 1000;
+            }
+
+            ui.info.frames.innerText = totalFrames;
+            ui.info.fps.innerText = calculatedFps.toFixed(3);
+            ui.info.duration.innerText = totalDurationSec.toFixed(3);
+        }
+
+        // --- 繪製邏輯 ---
+        
+        function drawSpriteCropPreview(index) {
+            if (!spriteImage) return;
+            
+            // 清空並畫上完整的雪碧圖
+            ui.spriteCtx.clearRect(0, 0, ui.spriteCanvas.width, ui.spriteCanvas.height);
+            ui.spriteCtx.drawImage(spriteImage, 0, 0);
+
+            if (!animData) return;
+
+            const w = parseInt(animData.width);
+            const h = parseInt(animData.height);
+            const headH = parseInt(animData.headHeight);
+            const bodyX = parseInt(ui.inputs.bodyX.value) || 0;
+            const bodyY = parseInt(ui.inputs.bodyY.value) || 0;
+
+            // 1. 畫出「身體」裁切框 (藍色帶透明度比較好辨識)
+            ui.spriteCtx.beginPath();
+            ui.spriteCtx.rect(bodyX, bodyY, w, h);
+            ui.spriteCtx.lineWidth = 6; // 增加寬度讓縮小後依然明顯
+            ui.spriteCtx.strokeStyle = 'rgba(59, 130, 246, 0.9)'; // blue-500
+            ui.spriteCtx.fillStyle = 'rgba(59, 130, 246, 0.15)';
+            ui.spriteCtx.fill();
+            ui.spriteCtx.stroke();
+            
+            // 寫上文字標籤 (字體放大，適應原圖解析度)
+            ui.spriteCtx.fillStyle = 'white';
+            const fontSize = Math.max(16, Math.floor(h * 0.08));
+            ui.spriteCtx.font = `bold ${fontSize}px sans-serif`;
+            // 添加文字邊框增加可讀性
+            ui.spriteCtx.lineWidth = 2;
+            ui.spriteCtx.strokeStyle = "rgba(0,0,0,0.8)";
+            ui.spriteCtx.strokeText("身體預設區塊", bodyX + 10, bodyY + fontSize + 10);
+            ui.spriteCtx.fillText("身體預設區塊", bodyX + 10, bodyY + fontSize + 10);
+
+            // 如果不是待機狀態 (index >= 0)，畫出「頭部」裁切框 (紅色)
+            if (index >= 0 && index < animData.arrayFrame.length) {
+                const propStr = animData.arrayFrame[index].prop;
+                const props = propStr.split(',').map(Number);
+                if (props.length >= 4) {
+                    const headX = props[0];
+                    const headY = props[1];
+
+                    ui.spriteCtx.beginPath();
+                    ui.spriteCtx.rect(headX, headY, w, headH);
+                    ui.spriteCtx.lineWidth = 6;
+                    ui.spriteCtx.strokeStyle = 'rgba(239, 68, 68, 1)'; // red-500
+                    ui.spriteCtx.fillStyle = 'rgba(239, 68, 68, 0.2)';
+                    ui.spriteCtx.fill();
+                    ui.spriteCtx.stroke();
+                    
+                    ui.spriteCtx.fillStyle = 'white';
+                    ui.spriteCtx.strokeText(`頭部 Frame ${index + 1}`, headX + 10, headY + fontSize + 10);
+                    ui.spriteCtx.fillText(`頭部 Frame ${index + 1}`, headX + 10, headY + fontSize + 10);
+                }
+            }
+        }
+
+        function drawIdleFrame() {
+            if (!spriteImage || !animData) return;
+            
+            const w = parseInt(animData.width);
+            const h = parseInt(animData.height);
+            
+            ui.ctx.clearRect(0, 0, ui.canvas.width, ui.canvas.height);
+            
+            // 待機幀位於 (0,0)，無頭部，跟隨身體設定
+            ui.ctx.drawImage(spriteImage, 0, 0, w, h, 0, 0, w, h);
+            
+            ui.state.frame.innerText = "0 (待機)";
+            ui.state.time.innerText = "0.00";
+            ui.state.progress.style.width = "0%";
+            ui.state.phase.innerText = "待機";
+            
+            // 同步更新裁切預覽
+            if (isCropMode) drawSpriteCropPreview(-1);
+        }
+
+        function drawAnimFrame(index) {
+            if (!spriteImage || !animData) return;
+            ui.ctx.clearRect(0, 0, ui.canvas.width, ui.canvas.height);
+
+            const w = parseInt(animData.width);
+            const h = parseInt(animData.height);
+            const headH = parseInt(animData.headHeight);
+            
+            const bodyX = parseInt(ui.inputs.bodyX.value);
+            const bodyY = parseInt(ui.inputs.bodyY.value);
+            const connectBody = ui.inputs.connectBody.checked;
+
+            // 繪製身體
+            if (connectBody) {
+                ui.ctx.drawImage(spriteImage, bodyX, bodyY, w, h, 0, 0, w, h);
+            }
+
+            // 防呆處理
+            if (index < 0) index = 0;
+            if (index >= animData.arrayFrame.length) index = animData.arrayFrame.length - 1;
+
+            // 繪製頭部
+            const propStr = animData.arrayFrame[index].prop;
+            const props = propStr.split(',').map(Number);
+            if (props.length >= 4) {
+                const headX = props[0];
+                const headY = props[1];
+                const offsetX = props[2];
+                const offsetY = props[3];
+
+                ui.ctx.drawImage(spriteImage, headX, headY, w, headH, offsetX, offsetY, w, headH);
+            }
+            
+            // 同步更新裁切預覽
+            if (isCropMode) drawSpriteCropPreview(index);
+        }
+
+        // --- 播放與音訊核心邏輯 ---
+
+        function stopPlayback() {
+            isPlaying = false;
+            cancelAnimationFrame(animFrameId);
+            if (currentSourceNode) {
+                try { currentSourceNode.stop(); } catch(e){}
+                currentSourceNode = null;
+            }
+            drawIdleFrame();
+            ui.btns.play.innerHTML = "▶ 播放 / 待機";
+            ui.btns.play.className = "flex-1 bg-green-600 hover:bg-green-500 text-white font-bold py-2.5 rounded shadow-lg transition duration-200 border border-green-500";
+            ui.btns.export.disabled = false;
+            ui.btns.export.innerHTML = "💾 匯出 WebM";
+            ui.inputs.audioA.disabled = false;
+            ui.inputs.audioB.disabled = false;
+        }
+        
+        // 播放單段音訊並返回 Promise，在該段結束時 resolve
+        function playAudioPhase(buffer, durationMs) {
+            return new Promise((resolve) => {
+                if (!isPlaying) { resolve(); return; }
+                
+                const ctx = getAudioContext();
+                const source = ctx.createBufferSource();
+                source.buffer = buffer;
+                source.connect(ctx.destination);
+                
+                currentSourceNode = source;
+                source.start(0);
+                
+                // 設定計時器在指定時間後結束該段
+                setTimeout(() => {
+                    if (isPlaying) {
+                        try { source.stop(); } catch(e){}
+                        resolve();
+                    }
+                }, durationMs);
+            });
+        }
+        
+        async function startAudioLoop() {
+            const mode = ui.inputs.audioLoopMode.value;
+            const tA = parseFloat(ui.inputs.timerA.value) || 0;
+            const tB = parseFloat(ui.inputs.timerB.value) || 0;
+            
+            while(isPlaying) {
+                // A 段
+                ui.state.phase.innerText = mode === 'ABAB' ? "Loop A" : "Loop A (單段)";
+                ui.state.phase.className = "text-yellow-400 font-medium";
+                if (audioBufferA) {
+                    await playAudioPhase(audioBufferA, tA);
+                } else {
+                    // 若無音訊也等待計時器
+                    await new Promise(r => setTimeout(r, tA));
+                }
+                
+                if (!isPlaying) break;
+                
+                // B 段 / 或第二次 A
+                if (mode === 'ABAB') {
+                    ui.state.phase.innerText = "Loop B";
+                    ui.state.phase.className = "text-purple-400 font-medium";
+                    if (audioBufferB) {
+                        await playAudioPhase(audioBufferB, tB);
+                    } else {
+                        await new Promise(r => setTimeout(r, tB));
+                    }
+                } else {
+                    ui.state.phase.innerText = "Loop A (第二階段)";
+                    ui.state.phase.className = "text-yellow-400 font-medium";
+                    if (audioBufferA) {
+                        await playAudioPhase(audioBufferA, tA); // 再次跑 A
+                    } else {
+                        await new Promise(r => setTimeout(r, tA));
+                    }
+                }
+            }
+        }
+        
+        function updateAnimation() {
+            if (!isPlaying) return;
+            
+            const now = performance.now();
+            let elapsedSec = (now - startTime) / 1000;
+            
+            // 處理動畫重置邏輯
+            const animMult = parseInt(ui.inputs.animResetMode.value) || 1;
+            const bpm = parseFloat(ui.inputs.bpm.value) || 120;
+            const beats = parseFloat(ui.inputs.beats.value) || 32;
+            const animBaseDuration = beats / (bpm / 60);
+            const animTotalDuration = animBaseDuration * animMult;
+            
+            // 取餘數讓動畫在指定的總時長後重置回第 1 幀 (索引 0)
+            const animCurrentTime = elapsedSec % animTotalDuration;
+            
+            // 計算目前跑到第幾幀
+            // 當前幀 = (目前動畫時間 / 動畫總時長) * 總幀數
+            const totalFrames = animData.arrayFrame.length;
+            let targetFrame = Math.floor((animCurrentTime / animTotalDuration) * totalFrames);
+            
+            // 防呆
+            if (targetFrame < 0) targetFrame = 0;
+            if (targetFrame >= totalFrames) targetFrame = totalFrames - 1;
+            
+            drawAnimFrame(targetFrame);
+            
+            // 更新 UI 資訊
+            ui.state.time.innerText = animCurrentTime.toFixed(2);
+            ui.state.frame.innerText = (targetFrame + 1).toString();
+            
+            // 更新整體週期的進度條 (A+B 或 A+A)
+            const loopCurrentTime = elapsedSec % totalDurationSec;
+            const progressPct = (loopCurrentTime / totalDurationSec) * 100;
+            ui.state.progress.style.width = `${progressPct}%`;
+            
+            animFrameId = requestAnimationFrame(updateAnimation);
+        }
+
+        ui.btns.play.addEventListener('click', async () => {
+            if (!spriteImage || !animData) {
+                alert("請先載入圖片與 JSON 檔案");
+                return;
+            }
+            
+            if (isPlaying) {
+                stopPlayback();
+            } else {
+                // 開始播放
+                isPlaying = true;
+                startTime = performance.now();
+                updateCalculations();
+                
+                ui.btns.play.innerHTML = "⏹ 停止播放";
+                ui.btns.play.className = "flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2.5 rounded shadow-lg transition duration-200 border border-red-500";
+                ui.btns.export.disabled = true;
+                ui.inputs.audioA.disabled = true;
+                ui.inputs.audioB.disabled = true;
+                
+                getAudioContext().resume();
+                
+                // 同時啟動動畫迴圈與音訊管理
+                updateAnimation();
+                startAudioLoop();
+            }
+        });
+
+        // --- 匯出功能 (ZIP: PNG 序列 + WAV) ---
+        
+        // 將 AudioBuffer 轉換為 WAV 格式的 Blob
+        function audioBufferToWav(buffer) {
+            const numChannels = buffer.numberOfChannels;
+            const sampleRate = buffer.sampleRate;
+            const format = 1; // PCM
+            const bitDepth = 16;
+            
+            const bytesPerSample = bitDepth / 8;
+            const blockAlign = numChannels * bytesPerSample;
+            const byteRate = sampleRate * blockAlign;
+            const dataSize = buffer.length * blockAlign;
+            
+            const bufferArray = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(bufferArray);
+            
+            function writeString(view, offset, string) {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            }
+            
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(view, 8, 'WAVE');
+            view.setUint32(12, 16, true);
+            view.setUint16(16, 16, true);
+            view.setUint16(20, format, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitDepth, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, dataSize, true);
+            
+            // 寫入 PCM 數據
+            const offset = 44;
+            const channelData = [];
+            for (let i = 0; i < numChannels; i++) {
+                channelData.push(buffer.getChannelData(i));
+            }
+            
+            let pos = offset;
+            for (let i = 0; i < buffer.length; i++) {
+                for (let channel = 0; channel < numChannels; channel++) {
+                    let sample = Math.max(-1, Math.min(1, channelData[channel][i]));
+                    sample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+                    view.setInt16(pos, sample, true);
+                    pos += 2;
+                }
+            }
+            
+            return new Blob([bufferArray], { type: 'audio/wav' });
+        }
+
+        ui.btns.export.addEventListener('click', async () => {
+            if (!spriteImage || !animData) {
+                alert("請先載入圖片與 JSON 檔案");
+                return;
+            }
+            
+            if (isPlaying) stopPlayback();
+            updateCalculations();
+            
+            const mode = ui.inputs.audioLoopMode.value;
+            const tA = parseFloat(ui.inputs.timerA.value) / 1000;
+            const tB = parseFloat(ui.inputs.timerB.value) / 1000;
+            
+            const expectedTotalDuration = mode === 'ABAB' ? tA + tB : tA + tA;
+            if (expectedTotalDuration <= 0) {
+                alert("請確保計時器設定大於 0");
+                return;
+            }
+
+            ui.btns.export.disabled = true;
+            ui.btns.export.innerHTML = "⏳ 準備音訊...";
+            ui.state.status.innerText = "正在合成音軌...";
+            
+            // 使用 OfflineAudioContext 生成混合的 AudioBuffer
+            const sampleRate = audioContext ? audioContext.sampleRate : 44100;
+            const offlineCtx = new OfflineAudioContext(2, sampleRate * expectedTotalDuration, sampleRate);
+            let currentTime = 0;
+            
+            if (audioBufferA) {
+                const sourceA = offlineCtx.createBufferSource();
+                sourceA.buffer = audioBufferA;
+                sourceA.connect(offlineCtx.destination);
+                sourceA.start(currentTime, 0, tA);
+            }
+            currentTime += tA;
+            
+            if (mode === 'ABAB' && audioBufferB) {
+                const sourceB = offlineCtx.createBufferSource();
+                sourceB.buffer = audioBufferB;
+                sourceB.connect(offlineCtx.destination);
+                sourceB.start(currentTime, 0, tB);
+            } else if (mode === 'AAAA' && audioBufferA) {
+                const sourceA2 = offlineCtx.createBufferSource();
+                sourceA2.buffer = audioBufferA;
+                sourceA2.connect(offlineCtx.destination);
+                sourceA2.start(currentTime, 0, tA);
+            }
+            
+            try {
+                const renderedBuffer = await offlineCtx.startRendering();
+                const wavBlob = audioBufferToWav(renderedBuffer);
+                zip.file("audio_mix.wav", wavBlob);
+            } catch(e) {
+                console.error("音訊合成失敗", e);
+                // 即使失敗也繼續打包 ZIP
+            }
+
+            // 3. 打包下載
+            ui.state.status.innerText = "正在打包 ZIP...";
+            try {
+                const content = await zip.generateAsync({type: "blob"});
+                const animeName = animData.animeName || 'incredibox_anim';
+                saveAs(content, `${animeName}_export.zip`);
+                
+                alert(`匯出成功！\n\n序列與音檔已打包為 ZIP 下載。\nAdobe Premiere Pro 建議導入幀率 (FPS) 為：${calculatedFps.toFixed(3)}\n請在 Premiere Pro 中對匯入的序列點擊「修改」->「解釋素材」並填入上述幀率！`);
+                ui.state.status.innerText = "就緒 (待機中)";
+            } catch(err) {
+                console.error(err);
+                alert("打包匯出失敗，可檢查主控台訊息。");
+            } finally {
+                ui.btns.export.disabled = false;
+                ui.btns.export.innerHTML = "💾 匯出 WebM";
+            }
+        });
+    </script>
+</body>
+</html>

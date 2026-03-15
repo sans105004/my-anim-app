@@ -1,0 +1,17 @@
+{
+  "name": "Incredibox 動畫工具",
+  "short_name": "Incredibox工具",
+  "description": "Incredibox 動畫還原與匯出工具",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2591/2591646.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
